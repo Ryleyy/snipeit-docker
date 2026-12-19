@@ -1,0 +1,61 @@
+services:
+  app:
+    image: snipe/snipe-it:v${APP_VERSION:-8.8.3}
+    container_name: snipeit
+    restart: unless-stopped
+    volumes:
+      - ./data/app:/var/lib/snipeit
+      # Custom scheduled-job times (daily backups, weekday alerts)
+      - ./overrides/Kernel.php:/var/www/html/app/Console/Kernel.php:ro
+    ports:
+      - "${APP_PORT:-8000}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+    env_file: .env
+
+  db:
+    image: mariadb:11.4.7
+    container_name: snipeit-db
+    restart: unless-stopped
+    volumes:
+      - ./data/db:/var/lib/mysql
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    healthcheck:
+      # https://mariadb.com/kb/en/using-healthcheck-sh/#compose-file-example
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 1s
+      retries: 5
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: snipeit-tunnel
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    command: tunnel --no-autoupdate run
+
+  cdw2snipe:
+    build:
+      context: ./cdw2snipe
+    image: cdw2snipe:1.0.0
+    container_name: snipeit-cdw2snipe
+    restart: unless-stopped
+    volumes:
+      - ./cdw2snipe/data:/data
+    environment:
+      SNIPE_URL: http://app:80
+      SNIPE_TOKEN: ${SNIPE_CDW_API_TOKEN:?SNIPE_CDW_API_TOKEN not set}
+      POLL_SECONDS: "60"
+      CDW2SNIPE_ARGS: "--computers-only"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,15 @@
+# Secrets -- commit the .env.example files instead
+.env
+*/.env
+!*.env.example
+
+# Runtime data: database, uploads, backups, CDW order reports
+data/
+cdw2snipe/data/
+
+# Unused copy of the example config; the live one is cdw2snipe/data/cdw2snipe.yaml
+cdw2snipe/cdw2snipe.yaml
+
+# Python
+__pycache__/
+*.pyc
